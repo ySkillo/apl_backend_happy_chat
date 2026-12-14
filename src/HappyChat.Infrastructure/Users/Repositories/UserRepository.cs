@@ -42,4 +42,11 @@ public class UserRepository(AppDbContext db) : IUserRepository
         await db.Users
             .Where(u => u.Id == id)
             .ExecuteUpdateAsync(s => s.SetProperty(u => u.IsOnline, isOnline)) > 0;
+    
+    public async Task<bool> UpdatePasswordAsync(long id, string passwordHash) =>
+        await db.Users
+            .Where(u => u.Id == id)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(u => u.PasswordHash, passwordHash)
+                .SetProperty(u => u.UpdatedAt, DateTime.UtcNow)) > 0;
 }

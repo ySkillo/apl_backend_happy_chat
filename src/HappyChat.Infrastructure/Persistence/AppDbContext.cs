@@ -9,6 +9,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<User> Users => Set<User>();
     public DbSet<PendingRegistration> PendingRegistrations => Set<PendingRegistration>();
     public DbSet<Follow> Follows => Set<Follow>();
+    public DbSet<PasswordResetRequest> PasswordResetRequests => Set<PasswordResetRequest>();
     
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -30,6 +31,21 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasKey(p => p.Email);
             e.Property(p => p.Email).HasMaxLength(254);
             e.HasIndex(p => p.ExpiresAt);
+        });
+        
+        b.Entity<PasswordResetRequest>(e =>
+        {
+            e.ToTable("password_reset_requests");
+
+            e.HasKey(r => r.UserId);
+            e.Property(r => r.UserId).ValueGeneratedNever();
+
+            e.Property(r => r.CodeHash).HasMaxLength(64).IsRequired();
+
+            e.HasOne(r => r.User)
+                .WithOne()
+                .HasForeignKey<PasswordResetRequest>(r => r.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<Follow>(e =>

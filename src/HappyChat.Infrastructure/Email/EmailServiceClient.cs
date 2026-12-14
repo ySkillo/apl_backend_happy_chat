@@ -64,6 +64,31 @@ public class EmailServiceClient : IEmailNotifier
         }
     }
 
+    public async Task SendPasswordResetCodeAsync(string to, string name, string code, CancellationToken ct = default)
+    {
+        var payload = new
+        {
+            to,
+            templateType = "PasswordReset",
+            data = new Dictionary<string, string>
+            {
+                ["Nome"] = name,
+                ["Codigo"] = code
+            }
+        };
+
+        try
+        {
+            var response = await _http.PostAsJsonAsync("api/email/send", payload, ct);
+            response.EnsureSuccessStatusCode();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Falha ao enviar código de redefinição de senha para {To}", to);
+            throw new EmailDeliveryFailedException();
+        }
+    }
+
     public async Task SendNewFollowerAsync(string to, string name, string seguidor, string perfil, CancellationToken ct = default)
     {
         

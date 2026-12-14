@@ -17,11 +17,16 @@ public class AuthController : ControllerBase
 {
     private readonly IAuthService _authService;
     private readonly IUserService _userService;
+    private readonly IPasswordResetService _passwordResetService;
 
-    public AuthController(IAuthService authService, IUserService userService)
+    public AuthController(
+        IAuthService authService,
+        IUserService userService,
+        IPasswordResetService passwordResetService)
     {
         _authService = authService;
         _userService = userService;
+        _passwordResetService = passwordResetService;
     }
 
     /// <summary>Autentica o usuário e devolve um token JWT.</summary>
@@ -84,6 +89,67 @@ public class AuthController : ControllerBase
 
         await _authService.LogoutAsync(id);
         return NoContent();
+    }
+
+    /// <summary>Solicita um código para redefinir a senha.</summary>
+    /// <remarks>
+    /// Responde sempre a mesma mensagem, exista ou não uma conta com o e-mail informado,
+    /// para não revelar quem tem cadastro. Limites: um envio a cada 40 segundos e até
+    /// 3 códigos por hora; ao atingir o limite, novos envios ficam bloqueados por 3 horas.
+    /// O código vale por 10 minutos.
+    /// </remarks>
+    /// <param name="request">E-mail da conta.</param>
+    /// <response code="200">Pedido recebido (mensagem genérica).</response>
+    /// <response code="400">Dados inválidos (campo obrigatório ausente ou formato incorreto).</response>
+    [HttpPost("forgot-password")]
+    [AllowAnonymous]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(MessageResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<MessageResponse>> ForgotPassword(ForgotPasswordRequest request)
+    {
+        await _passwordResetService.RequestResetAsync(request);
+        return Ok(new MessageResponse(
+            "Se o e-mail estiver cadastrado, você receberá um código para redefinir a senha. " +
+            "É possível solicitar até 3 códigos por hora."));
+    }
+
+    /// <summary>Confere o código de redefinição, sem consumi-lo.</summary>
+    /// <remarks>
+    /// Usado pela tela de código do front, antes da tela de nova senha.
+    /// O código continua válido e deve ser enviado de novo no <c>reset-password</c>.
+    /// Códigos errados contam nas 5 tentativas permitidas.
+    /// </remarks>
+    /// <param name="request">E-mail e código de 6 dígitos.</param>
+    /// <response code="200">Código válido.</response>
+    /// <response code="400">Dados inválidos, ou código inválido ou expirado.</response>
+    [HttpPost("verify-reset-code")]
+    [AllowAnonymous]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(MessageResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<MessageResponse>> VerifyResetCode(VerifyResetCodeRequest request)
+    {
+        await _passwordResetService.VerifyCodeAsync(request);
+        return Ok(new MessageResponse("Código válido. Defina a nova senha."));
+    }
+
+    /// <summary>Redefine a senha com o código recebido por e-mail.</summary>
+    /// <remarks>
+    /// O código só pode ser usado uma vez. Após 5 tentativas erradas, é preciso solicitar outro.
+    /// </remarks>
+    /// <param name="request">E-mail, código de 6 dígitos e nova senha.</param>
+    /// <response code="200">Senha alterada.</response>
+    /// <response code="400">Dados inválidos, ou código inválido ou expirado.</response>
+    [HttpPost("reset-password")]
+    [AllowAnonymous]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(MessageResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<MessageResponse>> ResetPassword(ResetPasswordRequest request)
+    {
+        await _passwordResetService.ResetPasswordAsync(request);
+        return Ok(new MessageResponse("Senha alterada com sucesso. Faça login com a nova senha."));
     }
 
     private bool TryGetUserId(out long id)

@@ -21,6 +21,7 @@ public class GlobalExceptionHandler : IExceptionHandler
             EmailAlreadyRegisteredException => (StatusCodes.Status409Conflict, "E-mail já cadastrado"),
             PerfilAlreadyRegisteredException => (StatusCodes.Status409Conflict, "Perfil já cadastrado"),
             InvalidCredentialsException => (StatusCodes.Status401Unauthorized, "Credenciais inválidas"),
+            InvalidPasswordResetCodeException => (StatusCodes.Status400BadRequest, "Código inválido"),
             TooManyVerificationAttemptsException => (StatusCodes.Status429TooManyRequests, "Muitas tentativas"),
             EmailDeliveryFailedException => (StatusCodes.Status503ServiceUnavailable, "Falha ao enviar e-mail"),
             AlreadyFollowingException => (StatusCodes.Status409Conflict, "Você já segue este usuário"),

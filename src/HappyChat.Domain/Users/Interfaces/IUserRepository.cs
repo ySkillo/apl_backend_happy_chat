@@ -11,4 +11,6 @@ public interface IUserRepository
     Task<IReadOnlyList<User>> GetAllAsync();
     /// <summary>Atualiza só o status online do usuário. Devolve false se o usuário não existe.</summary>
     Task<bool> SetOnlineAsync(long id, bool isOnline);
+    /// <summary>Troca o hash da senha do usuário. Devolve false se o usuário não existe.</summary>
+    Task<bool> UpdatePasswordAsync(long id, string passwordHash);    
 }

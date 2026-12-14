@@ -17,7 +17,7 @@ namespace HappyChat.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.32")
+                .HasAnnotation("ProductVersion", "8.0.33")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -42,6 +42,39 @@ namespace HappyChat.Infrastructure.Migrations
                         {
                             t.HasCheckConstraint("ck_follows_no_self_follow", "\"FollowerId\" <> \"FollowedId\"");
                         });
+                });
+
+            modelBuilder.Entity("HappyChat.Domain.Users.Entities.PasswordResetRequest", b =>
+                {
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("BlockedUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("LastSentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("SendCount")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("WindowStartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("password_reset_requests", (string)null);
                 });
 
             modelBuilder.Entity("HappyChat.Domain.Users.Entities.PendingRegistration", b =>
@@ -148,6 +181,17 @@ namespace HappyChat.Infrastructure.Migrations
                     b.Navigation("Followed");
 
                     b.Navigation("Follower");
+                });
+
+            modelBuilder.Entity("HappyChat.Domain.Users.Entities.PasswordResetRequest", b =>
+                {
+                    b.HasOne("HappyChat.Domain.Users.Entities.User", "User")
+                        .WithOne()
+                        .HasForeignKey("HappyChat.Domain.Users.Entities.PasswordResetRequest", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("HappyChat.Domain.Users.Entities.User", b =>

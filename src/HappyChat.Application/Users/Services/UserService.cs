@@ -1,6 +1,5 @@
-using System.Security.Cryptography;
-using System.Text;
 using HappyChat.Application.Auth.Interfaces;
+using HappyChat.Application.Common.Interfaces;
 using HappyChat.Application.Users.DTOs;
 using HappyChat.Application.Users.Interfaces;
 using HappyChat.Application.Users.Mappings;
@@ -19,17 +18,20 @@ public class UserService : IUserService
     private readonly IPendingRegistrationRepository _pendingRepository;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IEmailNotifier _emailNotifier;
+    private readonly IVerificationCodeService _codeService;
 
     public UserService(
         IUserRepository userRepository,
         IPendingRegistrationRepository pendingRepository,
         IPasswordHasher passwordHasher,
-        IEmailNotifier emailNotifier)
+        IEmailNotifier emailNotifier,
+        IVerificationCodeService codeService)
     {
         _userRepository = userRepository;
         _pendingRepository = pendingRepository;
         _passwordHasher = passwordHasher;
         _emailNotifier = emailNotifier;
+        _codeService = codeService;
     }
     
     public async Task StartRegistrationAsync(CreateUserRequest request)
@@ -43,7 +45,7 @@ public class UserService : IUserService
         if (await _userRepository.GetByPerfilAsync(perfil) is not null)
             throw new PerfilAlreadyRegisteredException();
 
-        var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
+        var code = _codeService.Generate();
         var name = request.Name.Trim();
 
         await _pendingRepository.SaveAsync(new PendingRegistration
@@ -52,7 +54,7 @@ public class UserService : IUserService
             Perfil = perfil,
             Email = email,
             PasswordHash = _passwordHasher.Hash(request.Password),
-            CodeHash = HashCode(email, code),
+            CodeHash = _codeService.Hash(email, code),
             ExpiresAt = DateTime.UtcNow.AddMinutes(CodeValidityMinutes),
             Attempts = 0
         });
@@ -88,7 +90,7 @@ public class UserService : IUserService
             throw new TooManyVerificationAttemptsException();
         }
 
-        if (!CodeMatches(email, request.Code, pending.CodeHash))
+        if (!_codeService.Matches(email, request.Code, pending.CodeHash))
         {
             var attempts = await _pendingRepository.RegisterFailedAttemptAsync(email);
             if (attempts >= MaxAttempts)
@@ -132,15 +134,5 @@ public class UserService : IUserService
     {
         var users = await _userRepository.GetAllAsync();
         return users.Select(u => u.ToResponse()).ToList();
-    }
-    
-    private static string HashCode(string email, string code) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{email}:{code}")));
-
-    private static bool CodeMatches(string email, string code, string expectedHash)
-    {
-        var actual = Encoding.UTF8.GetBytes(HashCode(email, code));
-        var expected = Encoding.UTF8.GetBytes(expectedHash);
-        return CryptographicOperations.FixedTimeEquals(actual, expected);
     }
 }
